@@ -1,0 +1,34 @@
+================================================================
+MINH CHUNG KICH BAN THUC NGHIEM — DT28 DIPLOMA VERIFICATION
+Tac gia: Phung Dinh Tuan Kiet
+Thoi gian: 2026-11-29T15:57:30.549Z
+Hop dong (Hardhat local in-process): 0x5FbDB2315678afecb367f032d93F642f64180aa3
+Vi Nha truong (Owner): 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+Vi Phong Dao tao (Issuer #2): 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+Vi Ke la (Attacker): 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+================================================================
+
+[Kich ban 1] Cap van bang goc (van_bang_goc.pdf) bang vi Phong Dao tao:
+  - SHA-256: 0x14f3e9a2783c51cfad30ebbdc7ea07b73c547887ce10e3ba9667d42f27cf2182
+  - TxHash:  0xfca7a956db3474c715d6045f4efdb121fce8d4c74f84e3c5bb43ff2f87921ac0
+  - Calldata size: 36 bytes (4B selector + 32B hash, 0 PII)
+
+[Kich ban 2] Nha tuyen dung xac thuc van_bang_goc.pdf:
+  - Ket qua: VALID
+  - Vi cap:  0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+  - Moc cap: 1795967849
+
+[Kich ban 3] Tan cong sua dung 1 byte trong PDF (van_bang_sua_1_byte.pdf):
+  - SHA-256 moi: 0xe6175253ad0e1b1d87b1be76b7adcd1b1d3c7718abae65ce1424a8abe2cf3450
+  - So ky tu hex doi: 60/64
+  - Ket qua verify: NOT_FOUND (Phat hien gia mao)
+
+[Kich ban 4] Tan cong sai quyen: Vi Ke la co gang cap van_bang_chua_cap.pdf:
+  - Phong thu thanh cong: Hop dong tu choi giao dich (VM Exception while processing transaction: reverted with custom error 'UnauthorizedIssuer("0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC")')
+
+[Kich ban 5] Cap va thu hoi van_bang_bi_thu_hoi.pdf:
+  - SHA-256:    0xe8d8dc7c4d55bc4b430f0c31547f344e8416c062d417e8dcd881b43d58d7a77f
+  - Revoke Tx:  0xf7f7ac5b36e7484f739cc7d2f5c3bb7273320156c20a6995ef20ccee0766319e
+  - Ket qua:    REVOKED
+  - Vi thu hoi: 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+  - Moc thu hoi: 1795967852

@@ -1,0 +1,42 @@
+{
+  "_author": "Phùng Đình Tuấn Kiệt",
+  "generatedAt": "2026-11-29T15:57:26.341Z",
+  "files": {
+    "van_bang_goc.pdf": {
+      "sizeBytes": 994,
+      "magicHeader": "%PDF-",
+      "sha256": "0x14f3e9a2783c51cfad30ebbdc7ea07b73c547887ce10e3ba9667d42f27cf2182"
+    },
+    "van_bang_sua_1_byte.pdf": {
+      "sizeBytes": 994,
+      "magicHeader": "%PDF-",
+      "sha256": "0xe6175253ad0e1b1d87b1be76b7adcd1b1d3c7718abae65ce1424a8abe2cf3450"
+    },
+    "van_bang_chua_cap.pdf": {
+      "sizeBytes": 991,
+      "magicHeader": "%PDF-",
+      "sha256": "0xc101bee62fb4d79f501d50778026a5e208f223fb9007f3c86faa8e2d5fed3392"
+    },
+    "van_bang_bi_thu_hoi.pdf": {
+      "sizeBytes": 1006,
+      "magicHeader": "%PDF-",
+      "sha256": "0xe8d8dc7c4d55bc4b430f0c31547f344e8416c062d417e8dcd881b43d58d7a77f"
+    }
+  },
+  "avalancheComparison": {
+    "originalFile": "van_bang_goc.pdf",
+    "tamperedFile": "van_bang_sua_1_byte.pdf",
+    "sameByteLength": true,
+    "byteDifferenceCount": 1,
+    "differingOffsets": [
+      {
+        "offset": 709,
+        "originalByteHex": "0x31",
+        "originalChar": "1",
+        "tamperedByteHex": "0x32",
+        "tamperedChar": "2"
+      }
+    ],
+    "sha256HexCharsChanged": "60/64"
+  }
+}

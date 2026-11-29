@@ -1,0 +1,38 @@
+# Minh chung kiem thu tu dong — DT28 DiplomaRegistry
+# Tac gia: Phung Dinh Tuan Kiet
+# Thoi gian chay: 2026-11-29T15:57:30.020Z
+# Lenh chay: npx hardhat test tests/DiplomaRegistry.test.js
+================================================================
+
+
+  DiplomaRegistry Smart Contract
+    1. Deployment & Default Permissions
+      ✔ 1. should set deployer as owner and automatically authorize owner as issuer
+      ✔ 2. should emit IssuerAdded for deployer during deployment
+    2. Issuer Management (Access Control)
+      ✔ 3. should allow owner to add a new authorized issuer and emit IssuerAdded
+      ✔ 4. should allow newly authorized issuer to issue a diploma
+      ✔ 5. should revert with UnauthorizedOwner when non-owner calls addIssuer
+      ✔ 6. should revert with UnauthorizedOwner when non-owner calls removeIssuer
+      ✔ 7. should reject ZeroAddress and duplicate issuer in addIssuer
+      ✔ 8. should reject removing owner, non-issuer, or ZeroAddress, and block removed issuer from acting
+    3. Issuing Diplomas
+      ✔ 9. should issue diploma with SHA-256 of van_bang_goc.pdf and record VALID metadata
+      ✔ 10. should revert with AlreadyIssued when issuing the same VALID hash twice
+      ✔ 11. should revert with AlreadyIssued when attempting to re-issue a REVOKED hash
+      ✔ 12. should revert with InvalidHash when issuing bytes32(0)
+      ✔ 13. should revert with UnauthorizedIssuer when unauthorized wallet calls issue
+    4. Revoking Diplomas
+      ✔ 14. should revoke a VALID diploma, update revokedBy/revokedAt, preserve issuer/issuedAt, and emit DiplomaRevoked
+      ✔ 15. should revert with DiplomaNotFound or InvalidHash when revoking unissued or zero hash
+      ✔ 16. should revert with AlreadyRevoked when revoking an already REVOKED diploma
+      ✔ 17. should revert with UnauthorizedIssuer when unauthorized wallet calls revoke
+    5. Verification Scenarios & On-Chain Privacy
+      ✔ 18. should distinguish all 4 real PDF sample scenarios (VALID, 1-byte tampered NOT_FOUND, unissued NOT_FOUND, REVOKED)
+      ✔ 19. should prove 1-byte PDF modification completely invalidates on-chain SHA-256 match
+      ✔ 20. should send only 36-byte calldata (4-byte selector + 32-byte SHA-256 hash) with zero student PII on-chain
+      ✔ 21. should return clean NOT_FOUND record when calling verify(bytes32(0)) without reverting
+
+
+  21 passing (923ms)
+
