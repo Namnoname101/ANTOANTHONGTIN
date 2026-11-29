@@ -1,0 +1,25 @@
+{
+  "name": "dt28-diploma-verification",
+  "version": "1.0.0",
+  "description": "DT28 - Hop dong thong minh xac thuc van bang (ATTT 31221010)",
+  "author": "Truong Cong Quang Dai, Nguyen Van Khoi, Phung Dinh Tuan Kiet, Nguyen Van Linh, Nguyen Anh Tuan",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run src/scripts/deploy.js --network localhost",
+    "deploy:sepolia": "hardhat run src/scripts/deploy.js --network sepolia",
+    "web": "node src/scripts/serve-web.js",
+    "generate:pdfs": "node data/generate-sample-pdfs.js",
+    "generate:evidence": "node src/scripts/generate-evidence.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "ethers": "^6.13.4"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.17"
+  }
+}
