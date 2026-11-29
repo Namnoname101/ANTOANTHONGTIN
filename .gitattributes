@@ -1,0 +1,2 @@
+# Ensure sample PDFs preserve exact bytes across Windows/macOS/Linux clones
+*.pdf binary

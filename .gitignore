@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Environment & secrets (never commit real keys)
+.env
+.env.*
+!config/.env.example
+
+# Hardhat build artifacts
+cache/
+artifacts/
+typechain-types/
+coverage/
+
+# Local execution scratch
+.superpowers/
+handoff_zips/
+
+# Logs (keep evidence/*.log tracked for submission)
+*.log
+!evidence/*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
