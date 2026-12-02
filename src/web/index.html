@@ -1,0 +1,250 @@
+<!--
+  @author Nguyễn Văn Linh
+  @file src/web/index.html
+  @description Giao dien web xac thuc, cap, thu hoi van bang va quan ly vi nha truong (DT28 - ATTT 31221010).
+-->
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ĐT28 — Xác thực văn bằng trên Hợp đồng thông minh</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Xác thực văn bằng số — ĐT28</h1>
+          <p class="brand-subtitle">Đối chiếu mã băm SHA-256 trên blockchain • Không lưu dữ liệu cá nhân hay tệp PDF gốc</p>
+        </div>
+      </div>
+
+      <div class="wallet-bar" aria-label="Cấu hình kết nối mạng và ví">
+        <div class="network-pill" id="network-status">
+          <span class="dot dot-neutral" id="network-dot" aria-hidden="true"></span>
+          <span id="network-label">Đang kết nối...</span>
+        </div>
+
+        <div class="wallet-controls">
+          <label class="sr-only" for="wallet-mode-select">Chế độ ví</label>
+          <select id="wallet-mode-select" class="select-control" aria-label="Chế độ ví">
+            <option value="hardhat-local">Hardhat Local (Demo)</option>
+            <option value="metamask">MetaMask</option>
+          </select>
+
+          <label class="sr-only" for="local-account-select">Tài khoản demo</label>
+          <select id="local-account-select" class="select-control" aria-label="Tài khoản Hardhat Demo"></select>
+
+          <button type="button" id="btn-connect-metamask" class="btn btn-secondary hidden">
+            Kết nối MetaMask
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="container status-strip">
+      <div class="status-meta">
+        <span>Hợp đồng:</span>
+        <code id="contract-address-display">—</code>
+      </div>
+      <div class="status-meta">
+        <span>Ví hiện tại:</span>
+        <code id="connected-address-display">Chưa kết nối</code>
+        <span class="role-badge role-neutral" id="role-badge">Chỉ đọc</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="global-banner" class="alert alert-error hidden" role="alert"></div>
+
+    <nav class="tabs" role="tablist" aria-label="Chức năng hệ thống">
+      <button type="button" class="tab-btn active" role="tab" id="tab-btn-verify" aria-selected="true" aria-controls="panel-verify" data-tab="verify">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        Xác thực văn bằng
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-issue" aria-selected="false" aria-controls="panel-issue" data-tab="issue">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+        Cấp văn bằng
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-revoke" aria-selected="false" aria-controls="panel-revoke" data-tab="revoke">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+        Thu hồi văn bằng
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-admin" aria-selected="false" aria-controls="panel-admin" data-tab="admin">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Quản lý ví trường
+      </button>
+    </nav>
+
+    <!-- TAB 1: VERIFY -->
+    <section id="panel-verify" class="panel" role="tabpanel" aria-labelledby="tab-btn-verify">
+      <div class="card">
+        <div class="card-header">
+          <h2>Tra cứu &amp; Xác thực văn bằng (Dành cho Nhà tuyển dụng)</h2>
+          <p class="muted">Tệp PDF được băm SHA-256 ngay trên trình duyệt — không tải lên máy chủ và không tốn phí gas.</p>
+        </div>
+
+        <form id="verify-form" novalidate>
+          <div class="dropzone" id="verify-dropzone">
+            <input type="file" id="verify-file-input" accept=".pdf,application/pdf" class="file-input" />
+            <label for="verify-file-input" class="dropzone-label">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <span class="dropzone-title">Chọn hoặc kéo thả tệp PDF văn bằng</span>
+              <span class="dropzone-hint" id="verify-file-meta">Chỉ nhận tệp .pdf chuẩn (%PDF-), tối đa 20 MB</span>
+            </label>
+          </div>
+
+          <div class="divider-row"><span>hoặc nhập mã băm SHA-256 trực tiếp</span></div>
+
+          <div class="field-group">
+            <label for="verify-hash-input">Mã băm SHA-256 (bytes32)</label>
+            <div class="input-action-row">
+              <input type="text" id="verify-hash-input" class="text-input mono" placeholder="0x..." autocomplete="off" spellcheck="false" />
+              <button type="submit" id="btn-verify-submit" class="btn btn-primary">Kiểm tra văn bằng</button>
+            </div>
+          </div>
+        </form>
+
+        <div id="verify-error" class="alert alert-error hidden" role="alert"></div>
+        <div id="verify-result" class="result-card hidden" aria-live="polite"></div>
+      </div>
+
+      <details class="card avalanche-card" id="avalanche-details">
+        <summary class="avalanche-summary">
+          <span>So sánh hiệu ứng tuyết lở (Thử nghiệm sửa 1 byte PDF)</span>
+          <span class="summary-hint">Mở để so sánh 2 tệp PDF cạnh nhau</span>
+        </summary>
+        <div class="avalanche-body">
+          <p class="muted">Chọn 2 tệp PDF (ví dụ <code>van_bang_goc.pdf</code> và <code>van_bang_sua_1_byte.pdf</code>) để thấy chỉ sửa 1 byte đã làm đổi hầu hết 64 ký tự mã băm SHA-256.</p>
+          <div class="compare-grid">
+            <div class="field-group">
+              <label for="compare-file-a">Tệp PDF thứ nhất (Bản gốc)</label>
+              <input type="file" id="compare-file-a" accept=".pdf,application/pdf" class="text-input" />
+              <code id="compare-hash-a" class="hash-box">Chưa chọn tệp</code>
+            </div>
+            <div class="field-group">
+              <label for="compare-file-b">Tệp PDF thứ hai (Bản chỉnh sửa)</label>
+              <input type="file" id="compare-file-b" accept=".pdf,application/pdf" class="text-input" />
+              <code id="compare-hash-b" class="hash-box">Chưa chọn tệp</code>
+            </div>
+          </div>
+          <div id="compare-error" class="alert alert-error hidden" role="alert"></div>
+          <div id="compare-output" class="compare-output hidden"></div>
+        </div>
+      </details>
+    </section>
+
+    <!-- TAB 2: ISSUE -->
+    <section id="panel-issue" class="panel hidden" role="tabpanel" aria-labelledby="tab-btn-issue">
+      <div class="card">
+        <div class="card-header">
+          <h2>Cấp văn bằng mới (Ví Nhà trường / Phòng Đào tạo)</h2>
+          <p class="muted">Chỉ ghi mã băm SHA-256 (32 byte) lên hợp đồng → trạng thái <strong>VALID</strong>. Không đưa họ tên, MSSV hay file PDF lên chuỗi.</p>
+        </div>
+
+        <form id="issue-form" novalidate>
+          <div class="field-group">
+            <label for="issue-file-input">Chọn tệp PDF văn bằng cần cấp</label>
+            <input type="file" id="issue-file-input" accept=".pdf,application/pdf" class="text-input" />
+            <p class="field-hint" id="issue-file-meta">Chưa chọn tệp PDF</p>
+          </div>
+
+          <div class="field-group">
+            <label for="issue-hash-preview">Mã băm SHA-256 sẽ ghi lên blockchain</label>
+            <input type="text" id="issue-hash-preview" class="text-input mono" readonly placeholder="Tự động tính sau khi chọn tệp PDF..." />
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="btn-issue-submit" class="btn btn-primary">Ghi mã băm lên chuỗi (Issue)</button>
+          </div>
+        </form>
+
+        <div id="issue-error" class="alert alert-error hidden" role="alert"></div>
+        <div id="issue-result" class="alert alert-success hidden" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: REVOKE -->
+    <section id="panel-revoke" class="panel hidden" role="tabpanel" aria-labelledby="tab-btn-revoke">
+      <div class="card">
+        <div class="card-header">
+          <h2>Thu hồi văn bằng (Revoke)</h2>
+          <p class="muted">Chuyển trạng thái văn bằng đang hợp lệ sang <strong>REVOKED</strong> khi cấp sai hoặc hết hiệu lực.</p>
+        </div>
+
+        <form id="revoke-form" novalidate>
+          <div class="field-group">
+            <label for="revoke-file-input">Chọn tệp PDF cần thu hồi (tùy chọn)</label>
+            <input type="file" id="revoke-file-input" accept=".pdf,application/pdf" class="text-input" />
+          </div>
+
+          <div class="field-group">
+            <label for="revoke-hash-input">Hoặc nhập trực tiếp mã băm SHA-256</label>
+            <input type="text" id="revoke-hash-input" class="text-input mono" placeholder="0x..." autocomplete="off" spellcheck="false" />
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="btn-revoke-submit" class="btn btn-danger">Thu hồi văn bằng (Revoke)</button>
+          </div>
+        </form>
+
+        <div id="revoke-error" class="alert alert-error hidden" role="alert"></div>
+        <div id="revoke-result" class="alert alert-success hidden" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ADMIN -->
+    <section id="panel-admin" class="panel hidden" role="tabpanel" aria-labelledby="tab-btn-admin">
+      <div class="card">
+        <div class="card-header">
+          <h2>Quản lý ví Nhà trường (Admin / Owner)</h2>
+          <p class="muted">Chỉ ví Admin triển khai hợp đồng mới có quyền thêm hoặc gỡ địa chỉ ví được phép cấp và thu hồi văn bằng.</p>
+        </div>
+
+        <div class="info-row">
+          <span>Ví Admin (Owner):</span>
+          <code id="admin-owner-address">—</code>
+        </div>
+
+        <form id="admin-form" novalidate>
+          <div class="field-group">
+            <label for="admin-issuer-input">Địa chỉ ví Ethereum cần kiểm tra / cấp quyền / gỡ quyền</label>
+            <input type="text" id="admin-issuer-input" class="text-input mono" placeholder="0x..." autocomplete="off" spellcheck="false" />
+          </div>
+
+          <div class="form-actions">
+            <button type="button" id="btn-check-issuer" class="btn btn-secondary">Kiểm tra quyền ví</button>
+            <button type="button" id="btn-add-issuer" class="btn btn-primary">Cấp quyền Issuer</button>
+            <button type="button" id="btn-remove-issuer" class="btn btn-danger">Gỡ quyền Issuer</button>
+          </div>
+        </form>
+
+        <div id="admin-error" class="alert alert-error hidden" role="alert"></div>
+        <div id="admin-result" class="alert alert-success hidden" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>ĐT28 — An toàn thông tin (31221010)</span>
+      <span>Chỉ dùng trên Hardhat Local / Testnet • Không lưu PII lên chuỗi</span>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/ui.js"></script>
+</body>
+</html>
