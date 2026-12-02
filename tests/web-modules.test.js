@@ -225,5 +225,215 @@ describe("Web Client Modules (hasher.js, validation.js, contract.js)", function 
       expect(decoded3.code).to.equal("NETWORK_OFFLINE");
       expect(decoded3.message).to.include("Hardhat");
     });
+
+    it("should preserve NETWORK_OFFLINE error code on verify() and listWalletsWithStatus() fallback when node is offline", async function () {
+      const deployment = JSON.parse(
+        fs.readFileSync(path.join(ROOT_DIR, "src", "web", "config", "deployment.json"), "utf8")
+      );
+      let destroyed = false;
+      const fakeEthers = {
+        Interface: ethers.Interface,
+        JsonRpcProvider: function () {
+          return {
+            async getCode() {
+              throw new Error("Failed to fetch http://127.0.0.1:8545 (ECONNREFUSED)");
+            },
+            destroy() {
+              destroyed = true;
+            },
+          };
+        },
+      };
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = async (url) => ({
+        ok: true,
+        async json() {
+          if (String(url).includes("demo-accounts")) {
+            return {
+              accounts: [
+                { address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266", label: "Ví Nhà trường", role: "owner_issuer" },
+              ],
+            };
+          }
+          return deployment;
+        },
+      });
+
+      try {
+        const client = contractMod.createDiplomaClient({ ethersLib: fakeEthers });
+        const state = await client.init();
+        expect(state.nodeOnline).to.equal(false);
+        expect(destroyed).to.equal(true);
+
+        let verifyErr = null;
+        try {
+          await client.verify("0x" + "1".repeat(64));
+        } catch (err) {
+          verifyErr = err;
+        }
+        expect(verifyErr).to.not.equal(null);
+        expect(verifyErr.code).to.equal("NETWORK_OFFLINE");
+
+        const wallets = await client.listWalletsWithStatus();
+        expect(wallets).to.have.lengthOf(1);
+        expect(wallets[0].isIssuer).to.equal(false);
+      } finally {
+        globalThis.fetch = origFetch;
+      }
+    });
+
+    it("should aggregate listWalletsWithStatus() from demo accounts, Hardhat accounts, and Issuer events", async function () {
+      const deployment = JSON.parse(
+        fs.readFileSync(path.join(ROOT_DIR, "src", "web", "config", "deployment.json"), "utf8")
+      );
+      const ownerAddr = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
+      const facultyAddr = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+      const strangerAddr = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
+      const externalIssuer = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
+
+      const authorizedSet = new Set([ownerAddr.toLowerCase(), facultyAddr.toLowerCase(), externalIssuer.toLowerCase()]);
+
+      const fakeProvider = {
+        async getCode() { return "0x6080"; },
+        async getSigner(addr) { return { async getAddress() { return addr; } }; },
+        async listAccounts() {
+          return [
+            { address: ownerAddr },
+            { address: facultyAddr },
+            { address: strangerAddr },
+          ];
+        },
+      };
+      const fakeEthers = {
+        Interface: ethers.Interface,
+        JsonRpcProvider: function () { return fakeProvider; },
+        Contract: function () {
+          return {
+            async owner() { return ownerAddr; },
+            async isIssuer(addr) { return authorizedSet.has(addr.toLowerCase()); },
+            filters: {
+              IssuerAdded: () => "IssuerAdded",
+              IssuerRemoved: () => "IssuerRemoved",
+            },
+            async queryFilter(filterName) {
+              if (filterName === "IssuerAdded") {
+                return [{ args: { issuer: externalIssuer } }];
+              }
+              return [];
+            },
+          };
+        },
+      };
+
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = async (url) => ({
+        ok: true,
+        async json() {
+          if (String(url).includes("demo-accounts")) {
+            return {
+              accounts: [
+                { index: 0, address: ownerAddr, label: "Ví Nhà trường", description: "Owner" },
+                { index: 1, address: facultyAddr, label: "Ví Phòng Đào tạo", description: "Issuer" },
+                { index: 2, address: strangerAddr, label: "Ví Kẻ lạ", description: "No role" },
+              ],
+            };
+          }
+          return deployment;
+        },
+      });
+
+      try {
+        const client = contractMod.createDiplomaClient({ ethersLib: fakeEthers });
+        await client.init();
+        const wallets = await client.listWalletsWithStatus();
+
+        expect(wallets).to.have.lengthOf(4);
+        expect(wallets[0]).to.include({ address: ownerAddr, isOwner: true, isIssuer: true, isCurrent: true, isLocalDemo: true });
+        expect(wallets[1]).to.include({ address: facultyAddr, isOwner: false, isIssuer: true, isCurrent: false, isLocalDemo: true });
+        expect(wallets[2]).to.include({ address: strangerAddr, isOwner: false, isIssuer: false, isCurrent: false, isLocalDemo: true });
+        expect(wallets[3]).to.include({ address: externalIssuer, isOwner: false, isIssuer: true, isLocalDemo: false });
+      } finally {
+        globalThis.fetch = origFetch;
+      }
+    });
+
+    it("should aggregate listDiplomas() from DiplomaIssued and DiplomaRevoked events newest-first", async function () {
+      const deployment = JSON.parse(
+        fs.readFileSync(path.join(ROOT_DIR, "src", "web", "config", "deployment.json"), "utf8")
+      );
+      const ownerAddr = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
+      const facultyAddr = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+      const hash1 = "0x" + "1".repeat(64);
+      const hash2 = "0x" + "2".repeat(64);
+
+      const fakeProvider = {
+        async getCode() { return "0x6080"; },
+        async getSigner(addr) { return { async getAddress() { return addr; } }; },
+      };
+      const fakeEthers = {
+        Interface: ethers.Interface,
+        JsonRpcProvider: function () { return fakeProvider; },
+        Contract: function () {
+          return {
+            async owner() { return ownerAddr; },
+            async isIssuer() { return true; },
+            filters: {
+              DiplomaIssued: () => "DiplomaIssued",
+              DiplomaRevoked: () => "DiplomaRevoked",
+            },
+            async queryFilter(filterName) {
+              if (filterName === "DiplomaIssued") {
+                return [
+                  { blockNumber: 1, index: 0, transactionHash: "0xaaa1", args: { docHash: hash1, issuer: ownerAddr, issuedAt: 1700000100n } },
+                  { blockNumber: 2, index: 0, transactionHash: "0xaaa2", args: { docHash: hash2, issuer: facultyAddr, issuedAt: 1700000200n } },
+                ];
+              }
+              if (filterName === "DiplomaRevoked") {
+                return [
+                  { blockNumber: 3, index: 0, transactionHash: "0xbbb1", args: { docHash: hash1, revokedBy: ownerAddr, revokedAt: 1700000300n } },
+                ];
+              }
+              return [];
+            },
+          };
+        },
+      };
+
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = async (url) => ({
+        ok: true,
+        async json() {
+          if (String(url).includes("demo-accounts")) return { accounts: [] };
+          return deployment;
+        },
+      });
+
+      try {
+        const client = contractMod.createDiplomaClient({ ethersLib: fakeEthers });
+        await client.init();
+        const list = await client.listDiplomas();
+
+        expect(list).to.have.lengthOf(2);
+        // Newest issued (block 2) appears first
+        expect(list[0]).to.include({
+          docHash: hash2,
+          status: "VALID",
+          issuer: facultyAddr,
+          issuedAt: 1700000200,
+          issueTxHash: "0xaaa2",
+        });
+        expect(list[1]).to.include({
+          docHash: hash1,
+          status: "REVOKED",
+          issuer: ownerAddr,
+          issuedAt: 1700000100,
+          revokedBy: ownerAddr,
+          revokedAt: 1700000300,
+          revokeTxHash: "0xbbb1",
+        });
+      } finally {
+        globalThis.fetch = origFetch;
+      }
+    });
   });
 });

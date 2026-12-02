@@ -1,7 +1,7 @@
 <!--
   @author Nguyễn Văn Linh
   @file src/web/index.html
-  @description Giao dien web xac thuc, cap, thu hoi van bang va quan ly vi nha truong (DT28 - ATTT 31221010).
+  @description Giao dien web xac thuc, cap/thu hoi van bang gop 1-click va quan ly vi nha truong (DT28 - ATTT 31221010).
 -->
 <!DOCTYPE html>
 <html lang="vi">
@@ -54,10 +54,12 @@
       <div class="status-meta">
         <span>Hợp đồng:</span>
         <code id="contract-address-display">—</code>
+        <button type="button" id="btn-copy-contract" class="btn btn-ghost btn-xs" title="Sao chép địa chỉ hợp đồng">Copy</button>
       </div>
       <div class="status-meta">
         <span>Ví hiện tại:</span>
         <code id="connected-address-display">Chưa kết nối</code>
+        <button type="button" id="btn-copy-connected" class="btn btn-ghost btn-xs hidden" title="Sao chép địa chỉ ví hiện tại">Copy</button>
         <span class="role-badge role-neutral" id="role-badge">Chỉ đọc</span>
       </div>
     </div>
@@ -71,17 +73,13 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         Xác thực văn bằng
       </button>
-      <button type="button" class="tab-btn" role="tab" id="tab-btn-issue" aria-selected="false" aria-controls="panel-issue" data-tab="issue">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-        Cấp văn bằng
-      </button>
-      <button type="button" class="tab-btn" role="tab" id="tab-btn-revoke" aria-selected="false" aria-controls="panel-revoke" data-tab="revoke">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-        Thu hồi văn bằng
+      <button type="button" class="tab-btn" role="tab" id="tab-btn-manage" aria-selected="false" aria-controls="panel-manage" data-tab="manage">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+        Cấp &amp; Thu hồi văn bằng
       </button>
       <button type="button" class="tab-btn" role="tab" id="tab-btn-admin" aria-selected="false" aria-controls="panel-admin" data-tab="admin">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        Quản lý ví trường
+        Quản lý ví ủy quyền
       </button>
     </nav>
 
@@ -147,94 +145,129 @@
       </details>
     </section>
 
-    <!-- TAB 2: ISSUE -->
-    <section id="panel-issue" class="panel hidden" role="tabpanel" aria-labelledby="tab-btn-issue">
+    <!-- TAB 2: UNIFIED ISSUE & REVOKE + ON-CHAIN DIPLOMA LIST -->
+    <section id="panel-manage" class="panel hidden" role="tabpanel" aria-labelledby="tab-btn-manage">
       <div class="card">
         <div class="card-header">
-          <h2>Cấp văn bằng mới (Ví Nhà trường / Phòng Đào tạo)</h2>
-          <p class="muted">Chỉ ghi mã băm SHA-256 (32 byte) lên hợp đồng → trạng thái <strong>VALID</strong>. Không đưa họ tên, MSSV hay file PDF lên chuỗi.</p>
+          <h2>Cấp mới &amp; Thu hồi văn bằng (Ví Nhà trường / Phòng Đào tạo)</h2>
+          <p class="muted">Chọn tệp PDF hoặc dán mã băm 1 lần để xem trạng thái hiện tại trên chuỗi rồi <strong>Cấp (VALID)</strong> hoặc <strong>Thu hồi (REVOKED)</strong> ngay tại chỗ.</p>
         </div>
 
-        <form id="issue-form" novalidate>
+        <form id="manage-form" novalidate>
           <div class="field-group">
-            <label for="issue-file-input">Chọn tệp PDF văn bằng cần cấp</label>
-            <input type="file" id="issue-file-input" accept=".pdf,application/pdf" class="text-input" />
-            <p class="field-hint" id="issue-file-meta">Chưa chọn tệp PDF</p>
+            <label for="manage-file-input">1. Chọn tệp PDF văn bằng (tùy chọn nếu đã có mã băm)</label>
+            <input type="file" id="manage-file-input" accept=".pdf,application/pdf" class="text-input" />
+            <p class="field-hint" id="manage-file-meta">Chưa chọn tệp PDF</p>
           </div>
 
           <div class="field-group">
-            <label for="issue-hash-preview">Mã băm SHA-256 sẽ ghi lên blockchain</label>
-            <input type="text" id="issue-hash-preview" class="text-input mono" readonly placeholder="Tự động tính sau khi chọn tệp PDF..." />
+            <label for="manage-hash-input">2. Mã băm SHA-256 (bytes32) — tự động tính hoặc nhập tay</label>
+            <div class="input-action-row">
+              <input type="text" id="manage-hash-input" class="text-input mono" placeholder="0x..." autocomplete="off" spellcheck="false" />
+              <button type="button" id="btn-manage-check" class="btn btn-secondary">Xem trạng thái</button>
+            </div>
           </div>
+
+          <div id="manage-live-status" class="live-status-box hidden" aria-live="polite"></div>
 
           <div class="form-actions">
-            <button type="submit" id="btn-issue-submit" class="btn btn-primary">Ghi mã băm lên chuỗi (Issue)</button>
+            <button type="button" id="btn-issue-submit" class="btn btn-primary">Cấp văn bằng (VALID)</button>
+            <button type="button" id="btn-revoke-submit" class="btn btn-danger">Thu hồi văn bằng (REVOKED)</button>
           </div>
         </form>
 
-        <div id="issue-error" class="alert alert-error hidden" role="alert"></div>
-        <div id="issue-result" class="alert alert-success hidden" aria-live="polite"></div>
+        <div id="manage-error" class="alert alert-error hidden" role="alert"></div>
+        <div id="manage-result" class="alert alert-success hidden" aria-live="polite"></div>
       </div>
-    </section>
 
-    <!-- TAB 3: REVOKE -->
-    <section id="panel-revoke" class="panel hidden" role="tabpanel" aria-labelledby="tab-btn-revoke">
-      <div class="card">
-        <div class="card-header">
-          <h2>Thu hồi văn bằng (Revoke)</h2>
-          <p class="muted">Chuyển trạng thái văn bằng đang hợp lệ sang <strong>REVOKED</strong> khi cấp sai hoặc hết hiệu lực.</p>
+      <div class="card" id="diploma-registry-card">
+        <div class="card-header-row">
+          <div>
+            <h2>Danh sách văn bằng đã ghi trên chuỗi <span class="count-pill" id="diploma-count-badge">0</span></h2>
+            <p class="muted">Đọc trực tiếp từ sự kiện <code>DiplomaIssued</code> &amp; <code>DiplomaRevoked</code> — bấm 1 nút để thu hồi hoặc xem chi tiết.</p>
+          </div>
+          <button type="button" id="btn-refresh-diplomas" class="btn btn-secondary btn-sm">Làm mới</button>
         </div>
 
-        <form id="revoke-form" novalidate>
-          <div class="field-group">
-            <label for="revoke-file-input">Chọn tệp PDF cần thu hồi (tùy chọn)</label>
-            <input type="file" id="revoke-file-input" accept=".pdf,application/pdf" class="text-input" />
-          </div>
-
-          <div class="field-group">
-            <label for="revoke-hash-input">Hoặc nhập trực tiếp mã băm SHA-256</label>
-            <input type="text" id="revoke-hash-input" class="text-input mono" placeholder="0x..." autocomplete="off" spellcheck="false" />
-          </div>
-
-          <div class="form-actions">
-            <button type="submit" id="btn-revoke-submit" class="btn btn-danger">Thu hồi văn bằng (Revoke)</button>
-          </div>
-        </form>
-
-        <div id="revoke-error" class="alert alert-error hidden" role="alert"></div>
-        <div id="revoke-result" class="alert alert-success hidden" aria-live="polite"></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Mã băm SHA-256</th>
+                <th>Trạng thái</th>
+                <th>Ví cấp / Thời điểm</th>
+                <th>Thao tác nhanh</th>
+              </tr>
+            </thead>
+            <tbody id="diplomas-table-body">
+              <tr>
+                <td colspan="4" class="empty-cell">Chưa có văn bằng nào được cấp trên chuỗi.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <!-- TAB 4: ADMIN -->
+    <!-- TAB 3: ADMIN WALLETS TABLE + MANUAL FALLBACK -->
     <section id="panel-admin" class="panel hidden" role="tabpanel" aria-labelledby="tab-btn-admin">
       <div class="card">
-        <div class="card-header">
-          <h2>Quản lý ví Nhà trường (Admin / Owner)</h2>
-          <p class="muted">Chỉ ví Admin triển khai hợp đồng mới có quyền thêm hoặc gỡ địa chỉ ví được phép cấp và thu hồi văn bằng.</p>
+        <div class="card-header-row">
+          <div>
+            <h2>Quản lý ví ủy quyền (Admin / Owner)</h2>
+            <p class="muted">Thao tác cấp quyền, gỡ quyền hoặc đổi ví thử nghiệm chỉ với <strong>1 click</strong> — không cần copy/paste địa chỉ qua lại.</p>
+          </div>
+          <button type="button" id="btn-refresh-wallets" class="btn btn-secondary btn-sm">Làm mới</button>
         </div>
 
         <div class="info-row">
           <span>Ví Admin (Owner):</span>
           <code id="admin-owner-address">—</code>
+          <button type="button" id="btn-copy-owner" class="btn btn-ghost btn-xs hidden" title="Sao chép địa chỉ Owner">Copy</button>
         </div>
 
-        <form id="admin-form" novalidate>
-          <div class="field-group">
-            <label for="admin-issuer-input">Địa chỉ ví Ethereum cần kiểm tra / cấp quyền / gỡ quyền</label>
-            <input type="text" id="admin-issuer-input" class="text-input mono" placeholder="0x..." autocomplete="off" spellcheck="false" />
-          </div>
-
-          <div class="form-actions">
-            <button type="button" id="btn-check-issuer" class="btn btn-secondary">Kiểm tra quyền ví</button>
-            <button type="button" id="btn-add-issuer" class="btn btn-primary">Cấp quyền Issuer</button>
-            <button type="button" id="btn-remove-issuer" class="btn btn-danger">Gỡ quyền Issuer</button>
-          </div>
-        </form>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tài khoản / Vai trò</th>
+                <th>Địa chỉ ví</th>
+                <th>Quyền hiện tại</th>
+                <th>Thao tác 1-click</th>
+              </tr>
+            </thead>
+            <tbody id="wallets-table-body">
+              <tr>
+                <td colspan="4" class="empty-cell">Đang tải danh sách ví...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <div id="admin-error" class="alert alert-error hidden" role="alert"></div>
         <div id="admin-result" class="alert alert-success hidden" aria-live="polite"></div>
       </div>
+
+      <details class="card avalanche-card" id="admin-manual-details">
+        <summary class="avalanche-summary">
+          <span>Nhập thủ công địa chỉ ví ngoài (MetaMask / Ví tùy chỉnh)</span>
+          <span class="summary-hint">Mở khi cần thao tác với địa chỉ không có sẵn trong bảng</span>
+        </summary>
+        <div class="avalanche-body">
+          <form id="admin-form" novalidate>
+            <div class="field-group">
+              <label for="admin-issuer-input">Địa chỉ ví Ethereum (0x...)</label>
+              <input type="text" id="admin-issuer-input" class="text-input mono" placeholder="0x..." autocomplete="off" spellcheck="false" />
+            </div>
+
+            <div class="form-actions">
+              <button type="button" id="btn-check-issuer" class="btn btn-secondary">Kiểm tra quyền ví</button>
+              <button type="button" id="btn-add-issuer" class="btn btn-primary">Cấp quyền Issuer</button>
+              <button type="button" id="btn-remove-issuer" class="btn btn-danger">Gỡ quyền Issuer</button>
+            </div>
+          </form>
+        </div>
+      </details>
     </section>
   </main>
 

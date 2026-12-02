@@ -64,6 +64,19 @@ export function decodeContractError(error, contractInterface = null) {
     };
   }
 
+  if (
+    error &&
+    typeof error.code === "string" &&
+    (error.code === "NETWORK_OFFLINE" ||
+      error.code === "CONTRACT_NOT_DEPLOYED" ||
+      error.code === "WALLET_NOT_CONNECTED")
+  ) {
+    return {
+      code: error.code,
+      message: rawMessage,
+    };
+  }
+
   const hexData = extractErrorData(error);
   if (hexData && contractInterface) {
     try {
@@ -140,6 +153,7 @@ export function createDiplomaClient({
     connectedAddress: "",
     isOwner: false,
     isIssuer: false,
+    diagnosticCode: "",
     diagnosticError: "",
   };
 
@@ -190,20 +204,27 @@ export function createDiplomaClient({
       state.nodeOnline = true;
       state.contractDeployed = Boolean(code && code !== "0x");
       if (!state.contractDeployed) {
+        state.diagnosticCode = "CONTRACT_NOT_DEPLOYED";
         state.diagnosticError =
           "Mạng Hardhat Local đang chạy nhưng chưa triển khai hợp đồng tại địa chỉ này. Hãy chạy `npm run deploy:local`.";
       } else {
         readContract = new ethersLib.Contract(deployment.contractAddress, deployment.abi, readProvider);
         state.ownerAddress = await readContract.owner();
+        state.diagnosticCode = "";
         state.diagnosticError = "";
-        if (demoAccounts.length > 0) {
+        if (demoAccounts.length > 0 && Number(state.chainId) === 31337) {
           await connectLocalAccount(demoAccounts[0].address);
         }
       }
     } catch (err) {
       state.nodeOnline = false;
       state.contractDeployed = false;
-      state.diagnosticError = decodeContractError(err, contractInterface).message;
+      const decoded = decodeContractError(err, contractInterface);
+      state.diagnosticCode = decoded.code;
+      state.diagnosticError = decoded.message;
+      if (typeof readProvider.destroy === "function") {
+        readProvider.destroy();
+      }
     }
 
     state.initialized = true;
@@ -260,6 +281,7 @@ export function createDiplomaClient({
       throw new Error("Chưa tìm thấy hợp đồng tại địa chỉ cấu hình trên mạng MetaMask đang chọn.");
     }
     state.ownerAddress = await readContract.owner();
+    state.diagnosticCode = "";
     state.diagnosticError = "";
     await refreshAccountPermissions(activeAddress);
     return getState();
@@ -277,21 +299,183 @@ export function createDiplomaClient({
 
   function ensureReadContract() {
     if (!readContract || !state.contractDeployed) {
-      throw new Error(
+      const err = new Error(
         state.diagnosticError ||
           "Chưa kết nối được tới hợp đồng DiplomaRegistry. Hãy chạy `npm run node` và `npm run deploy:local`."
       );
+      err.code = state.diagnosticCode || "CONTRACT_NOT_DEPLOYED";
+      throw err;
     }
     return readContract;
   }
 
   function ensureWriteContract() {
     if (!writeContract || !signer || !state.contractDeployed) {
-      throw new Error(
-        state.diagnosticError || "Vui lòng kết nối ví (Hardhat Local hoặc MetaMask) trước khi gửi giao dịch."
+      const isWalletMissing = state.contractDeployed && (!writeContract || !signer);
+      const err = new Error(
+        isWalletMissing
+          ? "Vui lòng kết nối ví (Hardhat Local hoặc MetaMask) trước khi gửi giao dịch."
+          : state.diagnosticError || "Vui lòng kết nối ví (Hardhat Local hoặc MetaMask) trước khi gửi giao dịch."
       );
+      err.code = isWalletMissing ? "WALLET_NOT_CONNECTED" : state.diagnosticCode || "WALLET_NOT_CONNECTED";
+      throw err;
     }
     return writeContract;
+  }
+
+  async function listWalletsWithStatus() {
+    const walletMap = new Map();
+    const addCandidate = (address, meta = {}) => {
+      if (!address) return;
+      const key = address.toLowerCase();
+      const existing = walletMap.get(key);
+      if (existing) {
+        if (!existing.label && meta.label) existing.label = meta.label;
+        if (!existing.description && meta.description) existing.description = meta.description;
+        if (meta.isLocalDemo) existing.isLocalDemo = true;
+        return;
+      }
+      walletMap.set(key, {
+        address,
+        label: meta.label || "",
+        description: meta.description || "",
+        isLocalDemo: Boolean(meta.isLocalDemo),
+      });
+    };
+
+    for (const acc of demoAccounts) {
+      addCandidate(acc.address, {
+        label: acc.label,
+        description: acc.description || "",
+        isLocalDemo: true,
+      });
+    }
+
+    if (state.ownerAddress) {
+      addCandidate(state.ownerAddress, {
+        label: "Ví Admin (Owner)",
+        description: "Ví triển khai hợp đồng.",
+        isLocalDemo: state.mode === "hardhat-local",
+      });
+    }
+
+    if (state.connectedAddress) {
+      addCandidate(state.connectedAddress, {
+        label: "Ví đang kết nối",
+        description: "",
+        isLocalDemo: state.mode === "hardhat-local",
+      });
+    }
+
+    if (state.mode === "hardhat-local" && readProvider && typeof readProvider.listAccounts === "function" && state.nodeOnline) {
+      try {
+        const nodeAccounts = await readProvider.listAccounts();
+        for (let i = 0; i < Math.min(nodeAccounts.length, 5); i++) {
+          const item = nodeAccounts[i];
+          const addr = item && item.address ? item.address : typeof item?.getAddress === "function" ? await item.getAddress() : null;
+          if (addr) {
+            addCandidate(addr, {
+              label: `Ví Hardhat #${i + 1}`,
+              description: "Tài khoản mở khóa sẵn trên Hardhat Local.",
+              isLocalDemo: true,
+            });
+          }
+        }
+      } catch {
+        // Bo qua neu provider khong ho tro eth_accounts
+      }
+    }
+
+    if (readContract && state.contractDeployed && readContract.filters && typeof readContract.queryFilter === "function") {
+      try {
+        const [addedEvents, removedEvents] = await Promise.all([
+          readContract.queryFilter(readContract.filters.IssuerAdded(), 0),
+          readContract.queryFilter(readContract.filters.IssuerRemoved(), 0),
+        ]);
+        for (const ev of [...addedEvents, ...removedEvents]) {
+          const issuerAddr = ev && ev.args && (ev.args.issuer ?? ev.args[0]);
+          if (issuerAddr) {
+            addCandidate(issuerAddr, {
+              label: "Ví ngoài (On-chain)",
+              description: "Ví từng được thêm/gỡ quyền trên hợp đồng.",
+              isLocalDemo: false,
+            });
+          }
+        }
+      } catch {
+        // Fallback chi dung danh sach cuc bo neu queryFilter loi
+      }
+    }
+
+    const candidates = Array.from(walletMap.values());
+    const canQueryChain = Boolean(readContract && state.contractDeployed);
+    const currentLower = state.connectedAddress ? state.connectedAddress.toLowerCase() : "";
+    const ownerLower = state.ownerAddress ? state.ownerAddress.toLowerCase() : "";
+
+    return Promise.all(
+      candidates.map(async (item) => {
+        const lower = item.address.toLowerCase();
+        let authorized = false;
+        if (canQueryChain) {
+          try {
+            authorized = Boolean(await readContract.isIssuer(item.address));
+          } catch {
+            authorized = false;
+          }
+        }
+        return {
+          ...item,
+          label: item.label || "Ví ngoài",
+          isOwner: Boolean(ownerLower) && lower === ownerLower,
+          isIssuer: authorized,
+          isCurrent: Boolean(currentLower) && lower === currentLower,
+        };
+      })
+    );
+  }
+
+  async function listDiplomas() {
+    if (!readContract || !state.contractDeployed || !readContract.filters || typeof readContract.queryFilter !== "function") {
+      return [];
+    }
+
+    const [issuedEvents, revokedEvents] = await Promise.all([
+      readContract.queryFilter(readContract.filters.DiplomaIssued(), 0),
+      readContract.queryFilter(readContract.filters.DiplomaRevoked(), 0),
+    ]);
+
+    const map = new Map();
+    for (const ev of issuedEvents) {
+      const docHash = String(ev.args.docHash ?? ev.args[0]).toLowerCase();
+      map.set(docHash, {
+        docHash,
+        status: "VALID",
+        issuer: ev.args.issuer ?? ev.args[1],
+        issuedAt: Number(ev.args.issuedAt ?? ev.args[2] ?? 0),
+        issueTxHash: ev.transactionHash || "",
+        revokedBy: "",
+        revokedAt: 0,
+        revokeTxHash: "",
+        blockNumber: Number(ev.blockNumber ?? 0),
+        logIndex: Number(ev.index ?? ev.logIndex ?? 0),
+      });
+    }
+
+    for (const ev of revokedEvents) {
+      const docHash = String(ev.args.docHash ?? ev.args[0]).toLowerCase();
+      const existing = map.get(docHash);
+      if (existing) {
+        existing.status = "REVOKED";
+        existing.revokedBy = ev.args.revokedBy ?? ev.args[1];
+        existing.revokedAt = Number(ev.args.revokedAt ?? ev.args[2] ?? 0);
+        existing.revokeTxHash = ev.transactionHash || "";
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (b.blockNumber !== a.blockNumber) return b.blockNumber - a.blockNumber;
+      return b.logIndex - a.logIndex;
+    });
   }
 
   async function verify(docHash) {
@@ -340,6 +524,8 @@ export function createDiplomaClient({
     connectLocalAccount,
     connectMetaMask,
     disconnectWallet,
+    listWalletsWithStatus,
+    listDiplomas,
     verify,
     issue: (docHash) => sendWriteTx("issue", docHash),
     revoke: (docHash) => sendWriteTx("revoke", docHash),
